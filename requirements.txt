@@ -1,0 +1,14 @@
+# ==========================================
+# Drone Emergency Landing System Dependencies
+# ==========================================
+
+# Core computer vision and math
+numpy>=1.21.0
+opencv-python>=4.5.3.56
+
+# ONNX Runtime for DeepLabV3+ AI inference
+# Note: For Raspberry Pi 4, you may need to install onnxruntime via specific wheels or apt.
+onnxruntime>=1.15.0
+
+# MAVLink protocol implementation for PX4 communication
+pymavlink>=2.4.38
