@@ -1,60 +1,67 @@
-# 🚀 Guide de Démarrage Parfait (Cheat Sheet)
+<div align="center">
+  <h1>🚀 Simulation Quick Start Guide</h1>
+  <p><strong>Cheat Sheet for running the Gazebo SITL Pipeline</strong></p>
+</div>
 
-Voici le résumé de toutes les commandes finales et corrigées pour faire fonctionner votre projet du premier coup, avec la connexion QGroundControl sur Windows et le choix des environnements.
+<br>
 
-Ouvrez **3 terminaux Ubuntu (WSL)**.
+This is a concise reference guide to launch the complete simulation environment using Windows and WSL2.
+
+> [!IMPORTANT]
+> You must open **3 separate Ubuntu (WSL2) terminals** for this workflow.
 
 ---
 
-### 🟢 TERMINAL 1 : Lancer le Simulateur Gazebo
-Placez-vous toujours dans le dossier PX4 en premier :
+### 🟢 TERMINAL 1: Launch Gazebo SITL
+Always navigate to your PX4 directory first:
 ```bash
 cd ~/PX4-Autopilot
 ```
 
-Choisissez **UNE** de ces commandes selon le terrain que vous voulez tester avec l'IA (n'oubliez pas, il faut le modèle `typhoon_h480` pour avoir la caméra !) :
+Choose **ONE** of the following worlds to test the AI. (Note: We use the `typhoon_h480` model because it includes a downward-facing camera gimbal).
 
-*   **Monde Vide (par défaut) :**
+*   **Empty World (Default):**
     ```bash
     make px4_sitl gazebo-classic_typhoon_h480
     ```
-*   **Parc avec de l'eau et des routes (Baylands) :**
+*   **Baylands Park (Water & Roads):**
     ```bash
     PX4_SITL_WORLD=baylands make px4_sitl gazebo-classic_typhoon_h480
     ```
-*   **Piste d'Aéroport (KSQL) :**
+*   **KSQL Airport Runway:**
     ```bash
     PX4_SITL_WORLD=ksql_airport make px4_sitl gazebo-classic_typhoon_h480
     ```
 
 ---
 
-### 🔵 TERMINAL 2 : Le Pont réseau MAVProxy
-C'est ici que l'on relie le drone Linux à votre QGroundControl sous Windows. Copiez-collez l'ensemble de ce bloc de code :
+### 🔵 TERMINAL 2: MAVProxy Network Bridge
+To connect the WSL2 drone to QGroundControl running natively on Windows, you must bridge the UDP traffic. Copy and paste this exact block:
 
 ```bash
 WINDOWS_IP=$(ip route show default | awk '{print $3}')
 mavproxy.py --master=udp:127.0.0.1:14550 --out=udp:$WINDOWS_IP:14550
 ```
-> Dès que cette commande tourne, vous pouvez ouvrir **QGroundControl** sur votre PC Windows. Il va se connecter immédiatement !
+> [!TIP]
+> Once this command is running, open **QGroundControl** on your Windows PC. It will connect to the drone automatically!
 
 ---
 
-### 🎮 QGroundControl (Sur Windows)
-Avant de lancer l'IA, placez votre drone manuellement au-dessus du terrain de Gazebo :
-1. Sur QGroundControl, cliquez sur **Takeoff**, mettez **20m** ou **30m**, et validez.
-2. Cliquez n'importe où sur la carte, puis sur **Go to Location**.
-3. Observez le drone se déplacer dans Gazebo. Une fois bien placé, passez à la dernière étape.
+### 🎮 QGroundControl (Windows) - Pre-flight
+Before triggering the autonomous AI landing, position the drone manually in the simulated world:
+1. In QGroundControl, click **Takeoff**, set the altitude to **30m**, and slide to confirm.
+2. Click anywhere on the map, then select **Go to Location**.
+3. Watch the drone move in the Gazebo window. Once it is hovering over your desired test area, proceed to the final step.
 
 ---
 
-### 🔴 TERMINAL 3 : Lancer votre Code Python (L'atterrissage d'urgence)
-Une fois que le drone vole, on lance le Cerveau IA pour prendre le contrôle.
-Placez-vous dans votre dossier projet et lancez le script (qui a été corrigé avec le "Warmup") :
+### 🔴 TERMINAL 3: Launch the AI Pipeline
+Once the drone is hovering, launch the AI Brain to take control and execute the emergency landing.
 
+Navigate to your project directory and run the pipeline:
 ```bash
-cd "/mnt/c/Users/hp elitebbok 840/Downloads/files (1)"
-python3 main_pipeline.py --model outputs_optimized/model_optimized_fp32.onnx --udp --mavlink
+cd "/mnt/c/Users/hp elitebbok 840/Downloads/Emergency-Drone-Landing"
+python3 src/main_pipeline.py --udp --mavlink
 ```
 
-**✅ Fin ! Vous verrez le drone s'arrêter et atterrir tout seul en évitant les obstacles !**
+> **✅ Success!** You will see the AI take over (`OFFBOARD` mode enabled), locate a safe zone, and automatically land the drone.

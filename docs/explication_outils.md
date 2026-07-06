@@ -1,239 +1,117 @@
-# 🛸 Explication complète — Chaque outil et son rôle
+<div align="center">
+  <h1>🛸 Toolchain Explanation</h1>
+  <p><strong>A Deep Dive into the Software Stack and Interactions</strong></p>
+</div>
+
+<br>
+
+## 🎯 The Global Objective
+
+The goal of this project is to test an **Autonomous Emergency Landing System** for drones.  
+Your Python pipeline must:
+1. Analyze a live camera feed.
+2. Identify a safe landing zone using AI.
+3. Guide the drone precisely toward this zone.
+4. Send MAVLink flight commands to land safely.
+
+Since testing experimental code on real hardware is dangerous, we use a **Simulator** (Gazebo + PX4) that mimics real-world drone physics and provides simulated camera feeds to the Python pipeline.
 
 ---
 
-## 🎯 L'objectif global
+## 🗺️ System Overview
 
-Tu veux tester un **système d'atterrissage d'urgence automatique** pour drone.  
-Ton code Python (les 4 fichiers) doit :
-1. Analyser une image de caméra
-2. Trouver une zone sûre pour atterrir
-3. Guider le drone vers cette zone
-4. Envoyer des commandes de vol au drone
+```mermaid
+graph TD
+    subgraph Windows PC
+        A[Python Pipeline]
+        QGC[QGroundControl]
+    end
 
-Le problème : **tu n'as pas de vrai drone**. Alors on utilise un **simulateur** (Gazebo + PX4) qui fait croire à ton code qu'il y a un vrai drone.
+    subgraph WSL2 Ubuntu Environment
+        PX4[PX4 Autopilot SITL]
+        G[Gazebo 3D World]
+        MAV[MAVProxy]
+    end
 
----
-
-## 🗺️ Vue d'ensemble — Qui parle à qui ?
-
-```
-┌─────────────────────────────────────────────────────────┐
-│                    TON PC WINDOWS                        │
-│                                                          │
-│  ┌──────────────────┐         ┌────────────────────┐    │
-│  │   ton code       │◄───────►│  QGroundControl    │    │
-│  │   Python         │ MAVLink │  (visualiser le    │    │
-│  │  main_pipeline   │  UDP    │   drone sur carte) │    │
-│  └────────┬─────────┘         └────────────────────┘    │
-│           │ MAVLink UDP                                  │
-│           │ (port 14540)                                 │
-│  ─────────┼──────────────────────────────────────────   │
-│           │           WSL2 (Linux intégré)               │
-│           │                                              │
-│  ┌────────▼──────────────────────────────────────────┐  │
-│  │                   PX4 SITL                        │  │
-│  │   (pilote automatique simulé)                     │  │
-│  │              │                                    │  │
-│  │    ┌─────────▼──────────┐                        │  │
-│  │    │      Gazebo        │                        │  │
-│  │    │  (monde 3D + drone │                        │  │
-│  │    │   virtuel + caméra)│                        │  │
-│  │    └────────────────────┘                        │  │
-│  └───────────────────────────────────────────────────┘  │
-└─────────────────────────────────────────────────────────┘
+    A <-->|MAVLink UDP 14540| PX4
+    PX4 <-->|Simulated Physics| G
+    MAV <-->|MAVLink Bridge| PX4
+    MAV <-->|MAVLink UDP 14550| QGC
 ```
 
 ---
 
-## 🔧 Rôle de chaque outil
+## 🔧 Component Breakdown
+
+### 1. 🐍 Python Ecosystem
+**What it is:** The programming language driving the AI and logic.
+**Key Packages:**
+- `opencv-python`: Reads and processes GStreamer camera frames.
+- `numpy`: Handles matrix math and geometric projections.
+- `onnxruntime`: Runs the `DeepLabV3+` neural network efficiently on the CPU.
+- `pymavlink`: Packages and sends binary MAVLink flight commands.
 
 ---
 
-### 1. 🐍 Python + pip packages
-**Ce que c'est :** Le langage de programmation de ton code.
-
-**Pourquoi :**
-- `opencv-python` → lire et traiter les images de la caméra
-- `numpy` → calculs mathématiques (matrices, vecteurs)
-- `onnxruntime` → faire tourner ton modèle IA (DeepLabV3+) pour détecter les zones sûres
-- `pymavlink` → parler au drone via le protocole MAVLink
-- `mavsdk` → alternative plus moderne à pymavlink
-
-**Sans lui :** Rien ne fonctionne. C'est la base de tout.
+### 2. 🪟 WSL2 (Windows Subsystem for Linux)
+**What it is:** A lightweight Linux kernel running inside Windows.
+**Why we need it:**
+- PX4 Autopilot and Gazebo Classic are built natively for Linux.
+- WSL2 allows you to run these complex robotics frameworks directly on your Windows machine without dual-booting.
 
 ---
 
-### 2. 🤖 Tes 4 fichiers Python
-
-| Fichier | Rôle |
-|---|---|
-| `decision_module.py` | Lance le modèle IA sur l'image → trouve la zone sûre |
-| `guidance_controller.py` | Calcule la direction à prendre (dx, dy, cap) |
-| `flight_state_machine.py` | Décide l'état du drone : chercher / guider / atterrir |
-| `main_pipeline.py` | Orchestre tout + communique avec PX4 via MAVLink |
-
-**Analogie :** C'est comme le **cerveau** du drone. Il voit (caméra), réfléchit (IA), décide (FSM), et agit (MAVLink).
+### 3. ✈️ PX4 SITL (Software In The Loop)
+**What it is:** The virtual autopilot.
+**Why we need it:**
+- PX4 is the actual industry-standard flight controller software used in enterprise drones.
+- In SITL mode, it runs on your PC instead of a Pixhawk microcontroller.
+- It receives high-level commands (e.g., "Fly North at 2 m/s") and translates them into low-level rotor RPMs.
 
 ---
 
-### 3. 🪟 WSL2 (Windows Subsystem for Linux)
-
-**Ce que c'est :** Un Linux (Ubuntu) qui tourne dans Windows.
-
-**Pourquoi :**
-- PX4 et Gazebo sont faits **uniquement pour Linux**
-- Ils ne fonctionnent pas sur Windows
-- WSL2 = solution gratuite, intégrée à Windows 10/11
-
-**Analogie :** C'est comme avoir un **deuxième PC Linux** à l'intérieur de ton PC Windows.
-
-**Sans lui :** Impossible de lancer PX4 + Gazebo sur Windows.
+### 4. 🌍 Gazebo
+**What it is:** A 3D physics simulator.
+**Why we need it:**
+- Creates a virtual world (terrain, wind, lighting, buildings).
+- Simulates drone aerodynamics, gravity, and collisions.
+- Provides a simulated downward-facing camera (GStreamer UDP feed) that exactly matches real-world optics.
 
 ---
 
-### 4. ✈️ PX4 SITL (Software In The Loop)
+### 5. 📡 MAVLink Protocol
+**What it is:** The communication standard for drones.
+**Why we need it:**
+- MAVLink is the "language" your Python code uses to talk to PX4.
+- Your code sends velocity commands (`SET_POSITION_TARGET_LOCAL_NED`) via UDP.
+- PX4 replies with telemetry (altitude, battery, GPS) via UDP.
 
-**Ce que c'est :** Le **pilote automatique** du drone, mais en simulation.
-
-**Pourquoi :**
-- PX4 = le vrai logiciel qui vole dans des drones professionnels (DJI, etc.)
-- SITL = version simulation (tourne sur PC, pas sur un vrai drone)
-- Il reçoit des commandes MAVLink et répond comme un vrai drone
-- Il gère : stabilité, altitude, vitesse, modes de vol
-
-**Analogie :** C'est comme un **pilote automatique virtuel**. Ton code lui dit "va à droite", il calcule comment bouger les 4 moteurs pour y aller.
-
-**Sans lui :** Impossible de tester la connexion MAVLink et les commandes de vol.
+**Key UDP Ports:**
+- `14550` → Used by QGroundControl to monitor the drone.
+- `14540` → Used by your Python Pipeline (Companion Computer) to command the drone.
 
 ---
 
-### 5. 🌍 Gazebo
-
-**Ce que c'est :** Un simulateur de monde physique en 3D.
-
-**Pourquoi :**
-- Crée un **monde virtuel** (terrain, bâtiments, lumière)
-- Simule la **physique** du drone (gravité, aérodynamique, collisions)
-- Simule la **caméra** embarquée (envoie de vraies images à ton code)
-- PX4 s'y connecte pour savoir où est le drone virtuellement
-
-**Analogie :** C'est comme un **jeu vidéo** de simulation de drone, mais connecté au vrai code PX4.
-
-**Sans lui :** PX4 tourne dans le vide, pas de monde physique ni de caméra.
+### 6. 🗺️ QGroundControl
+**What it is:** A Ground Control Station UI.
+**Why we need it:**
+- Allows you to see the simulated drone on a map in real-time.
+- Provides manual overrides (Takeoff, Go To Location, Arm/Disarm).
 
 ---
 
-### 6. 📡 MAVLink (protocole de communication)
-
-**Ce que c'est :** La **langue** que ton code Python et PX4 utilisent pour se parler.
-
-**Pourquoi :**
-- Standard industriel universel pour les drones
-- Ton code envoie des commandes (vitesse, direction) via MAVLink
-- PX4 envoie de la télémétrie (altitude, cap, position) via MAVLink
-- Fonctionne via UDP (réseau local) → port 14540
-
-**Analogie :** C'est comme le **protocole HTTP** pour les sites web. C'est une langue standard que tout le monde comprend.
-
-**Ports :**
-```
-14550 → QGroundControl ↔ PX4
-14540 → Ton code Python ↔ PX4  (le plus important pour toi)
-```
-
----
-
-### 7. 🗺️ QGroundControl
-
-**Ce que c'est :** Une interface graphique pour visualiser et contrôler le drone.
-
-**Pourquoi :**
-- Voir le drone sur une carte en temps réel
-- Vérifier l'altitude, la vitesse, la batterie
-- Armer/désarmer le drone
-- Voir si PX4 est bien lancé
-
-**Analogie :** C'est comme une **télécommande avec écran** pour ton drone virtuel.
-
-**Sans lui :** Tu peux quand même tester, mais tu ne vois rien visuellement.
-
----
-
-### 8. 🛠️ MAVProxy
-
-**Ce que c'est :** Un terminal de contrôle pour drone via MAVLink.
-
-**Pourquoi :**
-- Envoyer des commandes textuelles au drone simulé
-- Armer les moteurs : `arm throttle`
-- Changer le mode de vol : `mode guided`
-- Décollage : `takeoff 10`
-
-**Analogie :** C'est comme une **ligne de commande pour drone** — tu tapes des ordres directement.
-
----
-
-### 9. 📦 OpenCV (libgazebo-dev, libopencv-dev)
-
-**Ce que c'est :** Librairie de traitement d'images.
-
-**Pourquoi deux versions ?**
-
-| Version | Où | Rôle |
-|---|---|---|
-| `opencv-python` (pip) | Windows | Ton code Python traite les images |
-| `libopencv-dev` (apt) | WSL2 Linux | Gazebo compile avec support caméra |
-
-**Ce sont deux choses différentes** — l'une pour ton code, l'autre pour Gazebo.
-
----
-
-## 🔄 Le flux complet d'un test
-
-```
-1. Gazebo crée le monde 3D + drone virtuel
-        ↓
-2. PX4 contrôle le drone dans Gazebo (physique)
-        ↓
-3. La caméra Gazebo capture une image du sol
-        ↓
-4. Ton code Python (decision_module) analyse l'image avec l'IA
-        ↓
-5. guidance_controller calcule la direction (dx, dy)
-        ↓
-6. flight_state_machine décide : SEARCHING / GUIDING / LANDING
-        ↓
-7. main_pipeline envoie la commande via MAVLink à PX4
-        ↓
-8. PX4 bouge le drone dans Gazebo
-        ↓
-9. Retour à l'étape 3 (5 fois par seconde)
-```
-
----
-
-## 📋 Pourquoi tout installer dans cet ordre ?
-
-```
-Python + pip          → base obligatoire pour ton code
-WSL2 + Ubuntu         → environnement Linux pour PX4
-libopencv-dev         → Gazebo a besoin d'OpenCV pour compiler
-libgazebo-dev         → headers pour que PX4 puisse compiler avec Gazebo
-PX4 (compilation)     → le pilote automatique simulé
-QGroundControl        → visualisation (optionnel mais utile)
-MAVProxy              → contrôle manuel du drone simulé
-```
+### 7. 🛠️ MAVProxy
+**What it is:** A command-line Ground Control Station.
+**Why we need it:**
+- We use it primarily as a network bridge to route MAVLink packets from the WSL2 subnet to the Windows Host subnet, allowing QGroundControl on Windows to see the drone inside WSL2.
 
 ---
 
 > [!NOTE]
-> **En résumé simple :**
-> Ton code Python = le cerveau 🧠
-> PX4 = le pilote automatique ✈️
-> Gazebo = le monde virtuel 🌍
-> MAVLink = la langue commune 📡
-> WSL2 = le container Linux dans Windows 🐧
-> QGroundControl = les yeux (interface visuelle) 👁️
-> MAVProxy = la télécommande textuelle 🎮
-
+> **Summary:**
+> - Python Code = The Brain 🧠
+> - PX4 = The Autopilot ✈️
+> - Gazebo = The Physical World 🌍
+> - MAVLink = The Language 📡
+> - WSL2 = The Environment 🐧
+> - QGroundControl = The Dashboard 👁️
