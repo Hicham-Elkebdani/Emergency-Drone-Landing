@@ -37,6 +37,11 @@ The Finite State Machine (FSM) that dictates the drone's behavior.
   * ⚠️ **`ABORT`**: Reverts to `GUIDING` if wind or noise pushes the safe zone out of the camera's center.
 * **Output:** Generates the final mathematically safe velocity vector (`vx, vy, vz, yaw`).
 
+### 5. `flight_controller.py` (The Safety Enforcer)
+The module that acts as the final safety layer before commands are sent to the drone.
+* **Role:** It takes the raw velocity vectors requested by the State Machine and ensures they do not exceed the drone's physical limits or cause sudden jerks.
+* **Logic:** It applies absolute speed clamping (e.g., capping horizontal speed at 2.0 m/s and vertical descent at 1.0 m/s) and smooths out the acceleration, ensuring the generated MAVLink commands are perfectly safe for the flight controller to execute.
+
 ---
 
 ## 📡 PX4 SITL Communication Architecture
